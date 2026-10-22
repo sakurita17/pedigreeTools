@@ -15,7 +15,7 @@ a data frame
 \description{
 Express a pedigree as a data frame with \code{sire} and
   \code{dam} stored as factors. If the pedigree is an object of
-  class \link{pedinbred-class} then the inbreeding coefficients are
+  class \code{pedinbred} then the inbreeding coefficients are
   appended as the variable \code{F}
 }
 \examples{

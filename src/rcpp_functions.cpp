@@ -5,7 +5,7 @@
 using namespace Rcpp;
 
 // [[Rcpp::export]]
-NumericVector inbreeding_meta(NumericMatrix ped, NumericMatrix gamma) {
+NumericVector inbreedingMeta(NumericMatrix ped, NumericMatrix gamma) {
 
     const int n = ped.nrow();
     const int nmf = gamma.nrow();

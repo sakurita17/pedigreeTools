@@ -115,7 +115,7 @@ setAs("pedigree", "data.frame",
 #'
 #' @description Express a pedigree as a data frame with \code{sire} and
 #'   \code{dam} stored as factors. If the pedigree is an object of
-#'   class \link{pedinbred-class} then the inbreeding coefficients are
+#'   class \code{pedinbred} then the inbreeding coefficients are
 #'   appended as the variable \code{F}
 #'
 #' @param x \code{\link{pedigree}}
@@ -165,7 +165,7 @@ setMethod("chol", "pedigree",
 #'              Populations and Across Population Relationships.
 #'              Genetics. Jun;200(2):455-68. doi: 10.1534/genetics
 #' @param ped \code{\link{pedigree}}
-#' @param gamma single number or matrix descring relationship between metafounder
+#' @param gamma single number or matrix describing the relationship between metafounders
 #' @return the inbreeding coefficients as a numeric vector
 #' @export
 
@@ -185,7 +185,7 @@ inbreeding <- function(ped, gamma = NULL) {
             dam   = as.integer(ifelse(is.na(ped@dam), 0, ped@dam))
         )
 
-        return(inbreeding_meta(ped_mat, gamma))
+        return(inbreedingMeta(ped_mat, gamma))
     }
 }
 
@@ -196,9 +196,11 @@ inbreeding <- function(ped, gamma = NULL) {
 #'   relationship matrix A as TDT' where T is unit lower triangular.
 #'
 #' @param ped \code{\link{pedigree}}
-#' @param gamma single number or matrix descring relationship between metafounder
+#' @param gamma single number or matrix describing the relationship between metafounders
 #' @param vector logical, return a vector or sparse matrix
-#' @return a numeric vector
+#' @return A named numeric vector when \code{vector = TRUE}, or a sparse
+#'   matrix with individual labels as row and column names when
+#'   \code{vector = FALSE}.
 #' @export
 
 Dmat <- function(ped, gamma = NULL, vector = TRUE) {
@@ -232,13 +234,13 @@ Dmat <- function(ped, gamma = NULL, vector = TRUE) {
         Fii <- inbreeding(ped, gamma)
         Fsire <- ifelse(is.na(sire), 0, Fii[sire])
         Fdam  <- ifelse(is.na(dam), 0, Fii[dam])
-        ans <- Matrix(0, nrow = nind, ncol = nind, sparse = TRUE)
+        d_vals <- numeric(nind)
         if (nmf < nind) {
-            for (i in (nmf + 1):nind) {
-                ans[i,i] <- 0.5 - 0.25 * (Fsire[i] + Fdam[i])
-            }
+            idx <- seq(nmf + 1L, nind)
+            d_vals[idx] <- 0.5 - 0.25 * (Fsire[idx] + Fdam[idx])
         }
-        ans[1:nmf, 1:nmf] <- gamma
+        ans <- Matrix::Diagonal(n = nind, x = d_vals)
+        ans[seq_len(nmf), seq_len(nmf)] <- gamma
         dimnames(ans) <- list(ped@label, ped@label)
     }
     ans
@@ -275,22 +277,17 @@ DInvmat <- function(ped, gamma = NULL, vector = TRUE) {
             stop("use vector = FALSE.")
         }
 
-        ans <- Matrix::Diagonal(x = rep(0, nind))
+        gamma_inv <- if (det(gamma) != 0) solve(gamma) else MASS::ginv(gamma)
 
-        if (det(gamma) != 0) {
-            ans[1:nmf, 1:nmf] <- solve(gamma)
-        } else {
-            ans[1:nmf, 1:nmf] <- MASS::ginv(gamma)
-        }
-
-        D <- getD(ped, gamma = gamma, vector = FALSE)
-        dvec <- diag(D)
-
+        d_inv_vals <- numeric(nind)
         if (nmf < nind) {
-            for (i in (nmf + 1):nind) {
-                ans[i, i] <- 1 / dvec[i]
-            }
+            D <- getD(ped, gamma = gamma, vector = FALSE)
+            dvec <- as.numeric(Matrix::diag(D))
+            idx <- seq(nmf + 1L, nind)
+            d_inv_vals[idx] <- 1 / dvec[idx]
         }
+        ans <- Matrix::Diagonal(n = nind, x = d_inv_vals)
+        ans[seq_len(nmf), seq_len(nmf)] <- gamma_inv
 
         dimnames(ans) <- list(ped@label, ped@label)
     }
@@ -300,7 +297,7 @@ DInvmat <- function(ped, gamma = NULL, vector = TRUE) {
 
 
 
-#' @describeIn DInvmat Mendelian sampling precision (= 1 / variance)
+#' @describeIn Dmat Mendelian sampling precision (= 1 / variance)
 #' @export
 getDInv <- DInvmat
 
@@ -343,8 +340,6 @@ getT <- function(ped) {
     T
 }
 
-
-
 #' @title Relationship factor from a pedigree
 #'
 #' @description Determine the right Cholesky factor of the relationship matrix
@@ -352,7 +347,7 @@ getT <- function(ped) {
 #'   that occur in \code{labs}.
 #'
 #' @param ped \code{\link{pedigree}}
-#' @param gamma 
+#' @param gamma single number or matrix describing the relationship between metafounders.
 #' @param labs a character vector or a factor giving individual labels to
 #'   which to restrict the relationship matrix and corresponding factor using
 #'   Colleau et al. (2002) algorithm. If \code{labs} is a factor then the levels
@@ -434,7 +429,7 @@ getL <- relfactor
 #'   triangular).
 #'
 #' @param ped \code{\link{pedigree}}
-#' @param gamma single number or matrix descring relationship between metafounder
+#' @param gamma single number or matrix describing the relationship between metafounders
 #' @return matrix (\link[Matrix]{dtCMatrix-class} - triangular sparse)
 #' @export
 #' @examples
@@ -487,7 +482,7 @@ getLInv <- relfactorInv
 #'   pedigree.
 #'
 #' @param ped \code{\link{pedigree}}
-#' @param gamma single number or matrix descring relationship between metafounder
+#' @param gamma single number or matrix describing the relationship between metafounders
 #' @return matrix (\link[Matrix]{dsCMatrix-class} - symmetric sparse)
 #' @export
 #' @examples
@@ -520,7 +515,7 @@ getAInv <- function(ped, gamma = NULL) {
 #' @description Returns the additive relationship matrix for the pedigree.
 #'
 #' @param ped \code{\link{pedigree}}
-#' @param gamma single number or matrix descring relationship between metafounder
+#' @param gamma single number or matrix describing the relationship between metafounders
 #' @param labs a character vector or a factor giving individual labels to
 #'   which to restrict the relationship matrix and corresponding factor. If
 #'   \code{labs} is a factor then the levels of the factor are used as the
@@ -565,6 +560,7 @@ getA <- function(ped, gamma = NULL, labs = NULL) {
 #'   Colleau et al. (2002) algorithm. If \code{labs} is a factor then the levels
 #'   of the factor are used as the labels. Default is the complete set of
 #'   individuals in the pedigree.
+#' @param gamma single number or matrix describing the relationship between metafounders.
 #'
 #' @references Colleau, J.-J. An indirect approach to the extensive calculation of
 #'   relationship coefficients. Genet Sel Evol 34, 409 (2002).
@@ -768,7 +764,7 @@ prunePed <- function(ped, selectVector, ngen = 2) {
   returnPed <- matrix(c(NA, NA, NA), nrow = 1, ncol = 3)
 
   findBase <- ped[, "label"] %in% selectVector
-  basePed <- ped[findBase, ]
+  basePed <- ped[findBase, , drop = FALSE]
   findSire <- ped[, "label"] %in% basePed[, "sire"]
   findDam <- ped[, "label"] %in% basePed[, "dam"]
 
@@ -778,7 +774,7 @@ prunePed <- function(ped, selectVector, ngen = 2) {
   if (ngen != -1) {
     returnPed <- basePed
     returnPed <- unique(rbind(returnPed, prunePed(ped, newSelVec, ngen - 1)))
-    returnPed <- returnPed[rowSums(is.na(returnPed)) != 3, ]
+    returnPed <- returnPed[rowSums(is.na(returnPed)) != 3, , drop = FALSE]
   } else {
     return(returnPed)
   }

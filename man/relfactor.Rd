@@ -12,7 +12,7 @@ getL(ped, gamma = NULL, labs = NULL)
 \arguments{
 \item{ped}{\code{\link{pedigree}}}
 
-\item{gamma}{}
+\item{gamma}{single number or matrix describing the relationship between metafounders.}
 
 \item{labs}{a character vector or a factor giving individual labels to
 which to restrict the relationship matrix and corresponding factor using

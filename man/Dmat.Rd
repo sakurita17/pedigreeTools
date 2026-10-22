@@ -4,6 +4,7 @@
 \alias{Dmat}
 \alias{getD}
 \alias{DInvmat}
+\alias{getDInv}
 \title{Mendelian sampling variance}
 \usage{
 Dmat(ped, gamma = NULL, vector = TRUE)
@@ -11,16 +12,20 @@ Dmat(ped, gamma = NULL, vector = TRUE)
 getD(ped, gamma = NULL, vector = TRUE)
 
 DInvmat(ped, gamma = NULL, vector = TRUE)
+
+getDInv(ped, gamma = NULL, vector = TRUE)
 }
 \arguments{
 \item{ped}{\code{\link{pedigree}}}
 
-\item{gamma}{TODO}
+\item{gamma}{single number or matrix describing the relationship between metafounders}
 
 \item{vector}{logical, return a vector or sparse matrix}
 }
 \value{
-a numeric vector
+A named numeric vector when \code{vector = TRUE}, or a sparse
+  matrix with individual labels as row and column names when
+  \code{vector = FALSE}.
 }
 \description{
 Determine the diagonal factor in the decomposition of the
@@ -32,12 +37,6 @@ Determine the diagonal factor in the decomposition of the
 
 \item \code{DInvmat()}: Mendelian sampling precision (= 1 / variance)
 
-}}
-\examples{
-ped <- pedigree(sire = c(NA, NA, 1,  1, 4, 5),
-                dam =  c(NA, NA, 2, NA, 3, 2),
-                label = 1:6)
-(D <- getD(ped))
-(DInv <- getDInv(ped))
+\item \code{getDInv()}: Mendelian sampling precision (= 1 / variance)
 
-}
+}}

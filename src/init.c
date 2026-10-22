@@ -1,12 +1,12 @@
 #include "pedigree.h"
 #include <R_ext/Rdynload.h>
 
-extern SEXP _pedigreeTools_inbreeding_meta(SEXP, SEXP);
+extern SEXP _pedigreeTools_inbreedingMeta(SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
     {"pedigree_chol", (DL_FUNC) &pedigree_chol, 2},
     {"pedigree_inbreeding", (DL_FUNC) &pedigree_inbreeding, 1},
-    {"_pedigreeTools_inbreeding_meta", (DL_FUNC) &_pedigreeTools_inbreeding_meta, 2},
+    {"_pedigreeTools_inbreedingMeta", (DL_FUNC) &_pedigreeTools_inbreedingMeta, 2},
     {NULL, NULL, 0}
 };
 

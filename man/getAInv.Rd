@@ -9,7 +9,7 @@ getAInv(ped, gamma = NULL)
 \arguments{
 \item{ped}{\code{\link{pedigree}}}
 
-\item{gamma}{single number or matrix descring relationship between metafounder}
+\item{gamma}{single number or matrix describing the relationship between metafounders}
 }
 \value{
 matrix (\link[Matrix]{dsCMatrix-class} - symmetric sparse)

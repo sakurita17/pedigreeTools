@@ -14,6 +14,8 @@ which to restrict the relationship matrix and corresponding factor using
 Colleau et al. (2002) algorithm. If \code{labs} is a factor then the levels
 of the factor are used as the labels. Default is the complete set of
 individuals in the pedigree.}
+
+\item{gamma}{single number or matrix describing the relationship between metafounders.}
 }
 \value{
 matrix (\link[Matrix]{dsCMatrix-class} - symmetric sparse)
