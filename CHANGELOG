@@ -1,3 +1,8 @@
+version 0.2.0.9003 (2026-11-05)
+OPT-002: use integer-indexed adjacency and a preallocated ancestor queue.
+Retained IDs are identical to 0.2.0.9002 on both saved 20000-animal inputs.
+Only traversal data structures change; solver mathematics is unchanged.
+
 version 0.2.0.9002 (2026-11-05)
 OPT-002: compare cached Cholesky, matrix-free Jacobi-PCG and exact dependency
 closure of the pedigree inverse factor followed by a reduced cached solve.

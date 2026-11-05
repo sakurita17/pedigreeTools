@@ -5,17 +5,24 @@
 masuda_dependency_closure <- function(Li, genotyped) {
     entries <- summary(methods::as(Matrix::Matrix(Li, sparse = TRUE), "generalMatrix"))
     off <- entries$i != entries$j & entries$x != 0
-    parents <- split(entries$j[off], entries$i[off])
+    # Integer indexing avoids repeated linear searches of named list elements.
+    by_row <- split(entries$j[off], entries$i[off])
+    parents <- vector("list", nrow(Li))
+    parents[as.integer(names(by_row))] <- unname(by_row)
     retained <- rep(FALSE, nrow(Li))
-    queue <- match(genotyped, rownames(Li))
-    retained[queue] <- TRUE
+    start <- match(genotyped, rownames(Li))
+    queue <- integer(nrow(Li))
+    tail <- length(start)
+    queue[seq_len(tail)] <- start
+    retained[start] <- TRUE
     head <- 1L
-    while (head <= length(queue)) {
-        next_ids <- parents[[as.character(queue[head])]]
-        fresh <- next_ids[!retained[next_ids]]
+    while (head <= tail) {
+        next_ids <- parents[[queue[head]]]
+        fresh <- unique(next_ids[!retained[next_ids]])
         if (length(fresh)) {
             retained[fresh] <- TRUE
-            queue <- c(queue, fresh)
+            queue[tail + seq_along(fresh)] <- fresh
+            tail <- tail + length(fresh)
         }
         head <- head + 1L
     }
