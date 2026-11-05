@@ -120,8 +120,8 @@ blockOperation <- function(M, FUN, block_size = 1024L) {
 
 # Implicit linear algebra ------------------------------------------------------
 
-# Implicit A^{-1} X product via the Cholesky factor L of A.
-# Solves (L L')^{-1} X = L^{-T} (L^{-1} X) without forming A^{-1} explicitly.
+# Implicit A X product when Li = inverse(L), A = L L'.
+# Solves Li' Y = X followed by Li Z = Y, giving Z = A X.
 # Supports both spam and Matrix sparse formats.
 # If center = TRUE, columns of X and the result are mean-centered before/after.
 oraculumLi <- function(Li, X, center = FALSE) {
@@ -152,13 +152,28 @@ oraculumLi <- function(Li, X, center = FALSE) {
 #' @param Li Inverse lower relationship factor, with identical row and column
 #'   individual IDs. Ordinary matrices and Matrix objects are accepted.
 #' @param genotyped Unique genotyped individual IDs in genotype-row order.
+#' @param method Cached direct solve, matrix-free PCG, or exact dependency
+#'   reduction followed by a cached direct solve.
+#' @param tol Relative true-residual tolerance for PCG.
+#' @param maxiter Maximum PCG iterations per right-hand side.
+#' @param preconditioner Jacobi diagonal scaling or no preconditioning for PCG.
 #' @return A cache bound to the supplied Li and genotyped IDs. Rebuild it when
 #'   either changes. No dense relationship matrix or explicit inverse is formed.
 #' @details The coefficient matrix is the non-genotyped principal block of
 #'   A inverse, not the corresponding block of A. Its factorization is reused
 #'   for changing right-hand sides. All-genotyped pedigrees need no factor.
 #' @export
-prepareMasuda <- function(Li, genotyped) {
+prepareMasuda <- function(Li, genotyped, method = c("cholesky", "pcg", "reduced"),
+                          tol = 1e-10, maxiter = 1000L,
+                          preconditioner = c("jacobi", "none")) {
+    started <- proc.time()[["elapsed"]]
+    method <- match.arg(method)
+    preconditioner <- match.arg(preconditioner)
+    if (length(tol) != 1L || !is.finite(tol) || tol <= 0 || tol >= 1)
+        stop("tol must be finite and strictly between 0 and 1.", call. = FALSE)
+    if (length(maxiter) != 1L || !is.finite(maxiter) || maxiter < 1 ||
+        maxiter != floor(maxiter) || maxiter > .Machine$integer.max)
+        stop("maxiter must be a positive integer.", call. = FALSE)
     if (!(is.matrix(Li) || is(Li, "Matrix")) || nrow(Li) != ncol(Li))
         stop("Li must be a square matrix or Matrix object.", call. = FALSE)
     all_idx <- rownames(Li)
@@ -170,9 +185,20 @@ prepareMasuda <- function(Li, genotyped) {
         !all(genotyped %in% all_idx))
         stop("genotyped must contain unique IDs present in Li.", call. = FALSE)
     non_genotyped <- setdiff(all_idx, genotyped)
+    keep <- if (method == "reduced") masuda_dependency_closure(Li, genotyped) else seq_len(nrow(Li))
+    work_Li <- Li[keep, keep, drop = FALSE]
+    work_non_genotyped <- setdiff(rownames(work_Li), genotyped)
     factor <- NULL
-    if (length(non_genotyped)) {
-        Li_non_genotyped <- Li[, non_genotyped, drop = FALSE]
+    L_non_genotyped <- NULL
+    inverse_diagonal <- NULL
+    if (length(work_non_genotyped) && method == "pcg") {
+        L_non_genotyped <- work_Li[, work_non_genotyped, drop = FALSE]
+        diagonal <- as.numeric(Matrix::colSums(L_non_genotyped^2))
+        if (any(!is.finite(diagonal)) || any(diagonal <= 0))
+            stop("PCG requires a positive finite diagonal.", call. = FALSE)
+        inverse_diagonal <- if (preconditioner == "jacobi") 1 / diagonal else rep(1, length(diagonal))
+    } else if (length(work_non_genotyped)) {
+        Li_non_genotyped <- work_Li[, work_non_genotyped, drop = FALSE]
         Ainv11 <- Matrix::crossprod(Li_non_genotyped)
         # Match Matrix's sparse symmetric solve: permuted simplicial LDL'.
         factor <- if (is(Ainv11, "sparseMatrix")) {
@@ -180,8 +206,15 @@ prepareMasuda <- function(Li, genotyped) {
                      error = function(e) Matrix::lu(Ainv11, errSing = TRUE))
         } else Matrix::Cholesky(Ainv11)
     }
+    records <- new.env(parent = emptyenv())
+    records$calls <- 0L; records$matvec_calls <- 0L; records$history <- list()
     structure(list(Li = Li, genotyped = genotyped,
-                   non_genotyped = non_genotyped, factor = factor),
+                   non_genotyped = non_genotyped, factor = factor,
+                   work_Li = work_Li, work_non_genotyped = work_non_genotyped,
+                   L_non_genotyped = L_non_genotyped, inverse_diagonal = inverse_diagonal,
+                   method = method, tol = tol, maxiter = as.integer(maxiter),
+                   preconditioner = preconditioner, records = records,
+                   preparation_sec = proc.time()[["elapsed"]] - started),
               class = "masuda_cache")
 }
 
@@ -200,13 +233,14 @@ validate_masuda_cache <- function(cache, Li, genotyped) {
 implicitMasuda <- function(x, Li, genotyped, masuda = NULL) {
     if (!is.matrix(x)) x <- as.matrix(x)
 
-    all_idx <- rownames(Li)
-    non_genotyped <- setdiff(all_idx, genotyped)
-
     if (nrow(x) != length(genotyped)) {
         stop("x must have length(genotyped) rows.")
     }
     if (!is.null(masuda)) validate_masuda_cache(masuda, Li, genotyped)
+    if (is.null(masuda)) masuda <- prepareMasuda(Li, genotyped)
+    Li <- masuda$work_Li
+    all_idx <- rownames(Li)
+    non_genotyped <- masuda$work_non_genotyped
 
     sub_matrix <- matrix(
         0,
@@ -227,8 +261,7 @@ implicitMasuda <- function(x, Li, genotyped, masuda = NULL) {
 
     # Ainv11 is the non-genotyped block of A inverse. A prepared cache avoids
     # rebuilding and refactorizing it for each new right-hand side v.
-    if (is.null(masuda)) masuda <- prepareMasuda(Li, genotyped)
-    w <- as.matrix(Matrix::solve(masuda$factor, v))
+    w <- solve_masuda(masuda, v)
 
     sub_matrix[,] <- 0
     sub_matrix[non_genotyped, ] <- w

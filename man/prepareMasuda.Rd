@@ -4,13 +4,29 @@
 \alias{prepareMasuda}
 \title{Prepare the fixed sparse solve used by the Masuda product}
 \usage{
-prepareMasuda(Li, genotyped)
+prepareMasuda(
+  Li,
+  genotyped,
+  method = c("cholesky", "pcg", "reduced"),
+  tol = 1e-10,
+  maxiter = 1000L,
+  preconditioner = c("jacobi", "none")
+)
 }
 \arguments{
 \item{Li}{Inverse lower relationship factor, with identical row and column
 individual IDs. Ordinary matrices and Matrix objects are accepted.}
 
 \item{genotyped}{Unique genotyped individual IDs in genotype-row order.}
+
+\item{method}{Cached direct solve, matrix-free PCG, or exact dependency
+reduction followed by a cached direct solve.}
+
+\item{tol}{Relative true-residual tolerance for PCG.}
+
+\item{maxiter}{Maximum PCG iterations per right-hand side.}
+
+\item{preconditioner}{Jacobi diagonal scaling or no preconditioning for PCG.}
 }
 \value{
 A cache bound to the supplied Li and genotyped IDs. Rebuild it when
