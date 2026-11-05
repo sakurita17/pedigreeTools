@@ -1,3 +1,9 @@
+version 0.2.0.9001 (2026-11-05)
+OPT-001: prepare and reuse the non-genotyped A-inverse block factorization.
+Add prepareMasuda() and an optional bound cache argument to getHx().
+Keep the Schur-complement mathematics and dense block right-hand sides.
+Reject a cache reused with different Li values or genotyped IDs/order.
+
 version 0.1 (2018-11-14)
 Initial version of the software
 

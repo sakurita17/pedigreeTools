@@ -14,7 +14,8 @@ getHx(
   alleleFreq = NULL,
   epsilon = 0.01,
   blockSize = 1000L,
-  na.rm = TRUE
+  na.rm = TRUE,
+  masuda = NULL
 )
 }
 \arguments{
@@ -38,6 +39,10 @@ when \code{centred = "alleleFreq"}.}
 \item{blockSize}{Number of marker columns processed per block.}
 
 \item{na.rm}{Passed to \code{\link{getGx}}.}
+
+\item{masuda}{Optional cache from \code{\link{prepareMasuda}} for the same
+Li and genotyped IDs. Reuse across calls with fixed inputs. If NULL, one
+cache is prepared for the two Masuda products in this call.}
 }
 \value{
 Numeric matrix of the same dimensions as \code{X}.

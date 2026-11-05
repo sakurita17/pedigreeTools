@@ -147,11 +147,58 @@ oraculumLi <- function(Li, X, center = FALSE) {
     Y
 }
 
+#' Prepare the fixed sparse solve used by the Masuda product
+#'
+#' @param Li Inverse lower relationship factor, with identical row and column
+#'   individual IDs. Ordinary matrices and Matrix objects are accepted.
+#' @param genotyped Unique genotyped individual IDs in genotype-row order.
+#' @return A cache bound to the supplied Li and genotyped IDs. Rebuild it when
+#'   either changes. No dense relationship matrix or explicit inverse is formed.
+#' @details The coefficient matrix is the non-genotyped principal block of
+#'   A inverse, not the corresponding block of A. Its factorization is reused
+#'   for changing right-hand sides. All-genotyped pedigrees need no factor.
+#' @export
+prepareMasuda <- function(Li, genotyped) {
+    if (!(is.matrix(Li) || is(Li, "Matrix")) || nrow(Li) != ncol(Li))
+        stop("Li must be a square matrix or Matrix object.", call. = FALSE)
+    all_idx <- rownames(Li)
+    if (is.null(all_idx) || anyNA(all_idx) || any(all_idx == "") ||
+        anyDuplicated(all_idx) || !identical(all_idx, colnames(Li)))
+        stop("Li must have identical, unique, non-missing row and column IDs.", call. = FALSE)
+    genotyped <- as.character(genotyped)
+    if (anyNA(genotyped) || anyDuplicated(genotyped) ||
+        !all(genotyped %in% all_idx))
+        stop("genotyped must contain unique IDs present in Li.", call. = FALSE)
+    non_genotyped <- setdiff(all_idx, genotyped)
+    factor <- NULL
+    if (length(non_genotyped)) {
+        Li_non_genotyped <- Li[, non_genotyped, drop = FALSE]
+        Ainv11 <- Matrix::crossprod(Li_non_genotyped)
+        # Match Matrix's sparse symmetric solve: permuted simplicial LDL'.
+        factor <- if (is(Ainv11, "sparseMatrix")) {
+            tryCatch(Matrix::Cholesky(Ainv11, perm = TRUE, LDL = TRUE, super = FALSE),
+                     error = function(e) Matrix::lu(Ainv11, errSing = TRUE))
+        } else Matrix::Cholesky(Ainv11)
+    }
+    structure(list(Li = Li, genotyped = genotyped,
+                   non_genotyped = non_genotyped, factor = factor),
+              class = "masuda_cache")
+}
+
+validate_masuda_cache <- function(cache, Li, genotyped) {
+    if (!inherits(cache, "masuda_cache") ||
+        !identical(cache$genotyped, as.character(genotyped)) ||
+        !identical(cache$Li, Li))
+        stop("Masuda cache does not match Li and genotyped IDs; rebuild it with prepareMasuda().",
+             call. = FALSE)
+    invisible(NULL)
+}
+
 # Implicit A22^{-1} x product using the Masuda et al. algorithm.
 # Uses the Schur-complement identity to compute the product for genotyped
 # individuals only, without forming A22 or its inverse explicitly.
-implicitMasuda <- function(x, Li, genotyped) {
-    x <- as.matrix(x)
+implicitMasuda <- function(x, Li, genotyped, masuda = NULL) {
+    if (!is.matrix(x)) x <- as.matrix(x)
 
     all_idx <- rownames(Li)
     non_genotyped <- setdiff(all_idx, genotyped)
@@ -159,6 +206,7 @@ implicitMasuda <- function(x, Li, genotyped) {
     if (nrow(x) != length(genotyped)) {
         stop("x must have length(genotyped) rows.")
     }
+    if (!is.null(masuda)) validate_masuda_cache(masuda, Li, genotyped)
 
     sub_matrix <- matrix(
         0,
@@ -177,10 +225,10 @@ implicitMasuda <- function(x, Li, genotyped) {
 
     v <- full[non_genotyped, , drop = FALSE]
 
-    # Main repeated cost: rebuild A11 and solve A11 w = v.
-    Li11 <- Li[, non_genotyped, drop = FALSE]
-    A11 <- Matrix::crossprod(Li11)
-    w <- as.matrix(Matrix::solve(A11, v))
+    # Ainv11 is the non-genotyped block of A inverse. A prepared cache avoids
+    # rebuilding and refactorizing it for each new right-hand side v.
+    if (is.null(masuda)) masuda <- prepareMasuda(Li, genotyped)
+    w <- as.matrix(Matrix::solve(masuda$factor, v))
 
     sub_matrix[,] <- 0
     sub_matrix[non_genotyped, ] <- w

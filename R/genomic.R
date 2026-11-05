@@ -383,6 +383,9 @@ getH <- function(
 #' @param alleleFreq Optional numeric vector passed to \code{\link{getGx}}
 #'   when \code{centred = "alleleFreq"}.
 #' @param na.rm Passed to \code{\link{getGx}}.
+#' @param masuda Optional cache from \code{\link{prepareMasuda}} for the same
+#'   Li and genotyped IDs. Reuse across calls with fixed inputs. If NULL, one
+#'   cache is prepared for the two Masuda products in this call.
 #'
 #' @return Numeric matrix of the same dimensions as \code{X}.
 #' @keywords internal
@@ -397,7 +400,8 @@ getHx <- function(
     alleleFreq = NULL,
     epsilon = 0.01,
     blockSize = 1000L,
-    na.rm = TRUE) {
+    na.rm = TRUE,
+    masuda = NULL) {
 
     centred_missing <- missing(centred)
     if (!is.null(alleleFreq) && centred_missing) {
@@ -424,11 +428,14 @@ getHx <- function(
     n <- nrow(Li)
     numVectors <- ncol(X)
 
+    if (is.null(masuda)) masuda <- prepareMasuda(Li, genotyped)
+    validate_masuda_cache(masuda, Li, genotyped)
+
     AX <- oraculumLi(Li, X)
     Z1 <- AX[non_genotyped, , drop = FALSE]
     Z2 <- AX[genotyped, , drop = FALSE]
 
-    A22inv_Z2 <- implicitMasuda(Z2, Li, genotyped)
+    A22inv_Z2 <- implicitMasuda(Z2, Li, genotyped, masuda = masuda)
     Y2 <- getGx(
         M = M,
         X = A22inv_Z2,
@@ -440,7 +447,7 @@ getHx <- function(
     )
     D2 <- Y2 - Z2
 
-    A22inv_D2 <- implicitMasuda(D2, Li, genotyped)
+    A22inv_D2 <- implicitMasuda(D2, Li, genotyped, masuda = masuda)
     tmp <- matrix(
         0,
         nrow = n,
