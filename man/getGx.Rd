@@ -16,7 +16,8 @@ getGx(
 }
 \arguments{
 \item{M}{Genotype matrix or \code{block_genotype_matrix} object with
-individuals in rows and markers in columns, coded as 0, 1, or 2.}
+individuals in rows and markers in columns, coded as 0, 1, or 2, or a
+fixed snapshot created by \code{\link{prepareGx}}.}
 
 \item{X}{Numeric matrix with the same number of rows as \code{M}.}
 
@@ -40,5 +41,11 @@ Numeric matrix of the same dimensions as \code{X}.
 Compute \eqn{G \cdot X + \epsilon X} without forming \eqn{G} explicitly,
 by accumulating \eqn{Z_{\text{block}} Z_{\text{block}}' X} over marker blocks.
 Used internally by \code{\link{getHx}}.
+}
+\details{
+Ordinary matrices also honor \code{blockSize}. A prepared input
+  reuses centered blocks and global scaling without rescanning raw genotypes.
+  Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
+  Rebuild prepared inputs when genotypes, IDs, markers or centering change.
 }
 \keyword{internal}

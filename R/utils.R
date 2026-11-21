@@ -85,8 +85,8 @@ dims <- function(Z) {
 
 # Apply FUN(block, cols) over column-blocks of a genotype matrix.
 # Accepts ordinary matrices, big.matrix, BEDMatrix, and block_genotype_matrix.
-# For ordinary matrices one block covers all columns; for file-backed types
-# the loop fragments the data into chunks of block_size SNPs to limit RAM use.
+# All supported matrix classes use chunks of block_size SNPs to bound
+# temporary dense blocks, including ordinary and sparse in-memory matrices.
 #
 # FUN receives two arguments every call:
 #   block — numeric matrix with all individuals and the current chunk of SNPs.
@@ -99,8 +99,13 @@ blockOperation <- function(M, FUN, block_size = 1024L) {
     blockMatrix <- inherits(M, "big.matrix") ||
         inherits(M, "BEDMatrix") ||
         (isS4(M) && is(M, "BEDMatrix"))
+    if (!is.numeric(block_size) || length(block_size) != 1L ||
+        !is.finite(block_size) || block_size < 1 || block_size != floor(block_size))
+        stop("block_size must be a positive finite integer.", call. = FALSE)
     nsnp <- ncol(M)
-    chunkSize <- if (blockMatrix) min(block_size, nsnp) else nsnp
+    if (is.null(nsnp) || nsnp < 1L)
+        stop("M must have at least one marker column.", call. = FALSE)
+    chunkSize <- min(block_size, nsnp)
     nChunks <- ceiling(nsnp / chunkSize)
 
     for (curChunk in seq_len(nChunks)) {

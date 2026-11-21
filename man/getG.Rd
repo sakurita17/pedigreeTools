@@ -33,8 +33,7 @@ marker. When supplied, markers are centered using these frequencies.}
 Defaults to \code{0.01}.}
 
 \item{blockSize}{Number of marker columns processed per block. Only
-relevant for file-backed matrices (\code{big.matrix}, \code{BEDMatrix});
-ignored for ordinary in-memory matrices.}
+used for ordinary, sparse and file-backed genotype matrices.}
 }
 \value{
 A dense numeric matrix with the genomic relationship coefficients.

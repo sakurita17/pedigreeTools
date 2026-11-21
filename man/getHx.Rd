@@ -52,4 +52,10 @@ Compute \eqn{H \cdot X} without forming \eqn{H} explicitly, using the
 Woodbury identity via \code{\link{getGx}} and \code{implicitMasuda}.
 Used internally by \code{\link{getGammaL}}.
 }
+\details{
+Ordinary matrices also honor \code{blockSize}. A prepared input
+  reuses centered blocks and global scaling without rescanning raw genotypes.
+  Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
+  Rebuild prepared inputs when genotypes, IDs, markers or centering change.
+}
 \keyword{internal}

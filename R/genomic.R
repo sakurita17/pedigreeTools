@@ -17,8 +17,7 @@
 #' @param epsilon Positive ridge value added to the diagonal of \eqn{G}.
 #'   Defaults to \code{0.01}.
 #' @param blockSize Number of marker columns processed per block. Only
-#'   relevant for file-backed matrices (\code{big.matrix}, \code{BEDMatrix});
-#'   ignored for ordinary in-memory matrices.
+#'   used for ordinary, sparse and file-backed genotype matrices.
 #'
 #' @details
 #' The function first chooses allele frequencies \eqn{p} and centers the
@@ -165,7 +164,8 @@ getG <- function(
 #' Used internally by \code{\link{getHx}}.
 #'
 #' @param M Genotype matrix or \code{block_genotype_matrix} object with
-#'   individuals in rows and markers in columns, coded as 0, 1, or 2.
+#'   individuals in rows and markers in columns, coded as 0, 1, or 2, or a
+#'   fixed snapshot created by \code{\link{prepareGx}}.
 #' @param X Numeric matrix with the same number of rows as \code{M}.
 #' @param centred Centering rule: \code{"0.5"} (metafounder base),
 #'   \code{"observed"} (sample allele frequencies), or \code{"alleleFreq"}
@@ -176,6 +176,10 @@ getG <- function(
 #' @param blockSize Number of marker columns processed per block.
 #' @param na.rm If \code{FALSE}, missing genotypes trigger an error.
 #'
+#' @details Ordinary matrices also honor \code{blockSize}. A prepared input
+#'   reuses centered blocks and global scaling without rescanning raw genotypes.
+#'   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
+#'   Rebuild prepared inputs when genotypes, IDs, markers or centering change.
 #' @return Numeric matrix of the same dimensions as \code{X}.
 #' @keywords internal
 #' @export
@@ -188,6 +192,13 @@ getGx <- function(
     blockSize = 1000L,
     na.rm = TRUE) {
 
+    if (inherits(M, "prepared_genotypes")) {
+        rule <- if (missing(centred)) {
+            if (is.null(alleleFreq)) M$centred else "alleleFreq"
+        } else match.arg(centred)
+        missing_policy <- if (missing(na.rm)) M$na.rm else na.rm
+        return(apply_prepared_gx(M, X, rule, alleleFreq, epsilon, missing_policy))
+    }
     centred_missing <- missing(centred)
 
     if (!is.null(alleleFreq) && !is.numeric(alleleFreq)) {
@@ -387,6 +398,10 @@ getH <- function(
 #'   Li and genotyped IDs. Reuse across calls with fixed inputs. If NULL, one
 #'   cache is prepared for the two Masuda products in this call.
 #'
+#' @details Ordinary matrices also honor \code{blockSize}. A prepared input
+#'   reuses centered blocks and global scaling without rescanning raw genotypes.
+#'   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
+#'   Rebuild prepared inputs when genotypes, IDs, markers or centering change.
 #' @return Numeric matrix of the same dimensions as \code{X}.
 #' @keywords internal
 #' @export
