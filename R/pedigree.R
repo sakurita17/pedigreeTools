@@ -232,8 +232,8 @@ Dmat <- function(ped, gamma = NULL, vector = TRUE) {
         }
         nmf <- nrow(gamma)
         Fii <- inbreeding(ped, gamma)
-        Fsire <- ifelse(is.na(sire), 0, Fii[sire])
-        Fdam  <- ifelse(is.na(dam), 0, Fii[dam])
+        Fsire <- ifelse(is.na(sire), -1, Fii[sire])
+        Fdam  <- ifelse(is.na(dam), -1, Fii[dam])
         d_vals <- numeric(nind)
         if (nmf < nind) {
             idx <- seq(nmf + 1L, nind)

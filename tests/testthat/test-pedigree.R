@@ -953,3 +953,22 @@ test_that("getLInv - Case 5: Two metafounders crosses between metafounder and in
 })
 
 # TODO: Test if getLInv with gamma = chol(AInv), this is not because something..
+
+test_that("unknown parents outside metafounders match the inbreeding calculation", {
+    # 1-2: metafounders; 4: one unknown parent; 6: two unknown parents.
+    ped <- pedigree(
+        sire = c(NA, NA, 1, 2, 3, NA),
+        dam = c(NA, NA, 1, NA, 4, NA),
+        label = as.character(1:6)
+    )
+    gamma <- matrix(c(0.408, 0.367, 0.367, 0.412), 2)
+
+    D <- as.matrix(getD(ped, gamma = gamma, vector = FALSE))
+    expect_equal(unname(diag(D)[c(4, 6)]), c(0.75 - 0.25 * (0.412 - 1), 1))
+
+    F_expected <- as.numeric(inbreeding(ped, gamma))
+    A_from_inverse <- solve(as.matrix(Matrix::crossprod(getLInv(ped, gamma = gamma))))
+    A_direct <- as.matrix(getA(ped, gamma = gamma))
+    expect_equal(unname(diag(A_from_inverse)) - 1, F_expected)
+    expect_equal(unname(diag(A_direct)) - 1, F_expected)
+})
