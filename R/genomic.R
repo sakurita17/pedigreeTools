@@ -165,7 +165,7 @@ getG <- function(
 #'
 #' @param M Genotype matrix or \code{block_genotype_matrix} object with
 #'   individuals in rows and markers in columns, coded as 0, 1, or 2 without
-#'   missing genotypes. Also accepts a fixed snapshot from \code{\link{prepareGx}}.
+#'   missing genotypes.
 #' @param X Numeric matrix with the same number of rows as \code{M}.
 #' @param centred Centering rule: \code{"0.5"} (metafounder base),
 #'   \code{"observed"} (sample allele frequencies), or \code{"alleleFreq"}
@@ -180,10 +180,7 @@ getG <- function(
 #' @details For raw inputs, the block width is limited by \code{blockSize},
 #'   the number of rows and right-hand sides, and available memory. Observed
 #'   allele frequencies are computed during the product scan.
-#'   Matrix products use the BLAS configured for R. A prepared input
-#'   reuses centered blocks and global scaling without rescanning raw genotypes.
-#'   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
-#'   Rebuild prepared inputs when genotypes, IDs, markers or centering change.
+#'   Matrix products use the BLAS configured for R.
 #' @return Numeric matrix of the same dimensions as \code{X}.
 #' @keywords internal
 #' @export
@@ -196,13 +193,6 @@ getGx <- function(
     blockSize = 1000L,
     na.rm = TRUE) {
 
-    if (inherits(M, "prepared_genotypes")) {
-        rule <- if (missing(centred)) {
-            if (is.null(alleleFreq)) M$centred else "alleleFreq"
-        } else match.arg(centred)
-        missing_policy <- if (missing(na.rm)) M$na.rm else na.rm
-        return(apply_prepared_gx(M, X, rule, alleleFreq, epsilon, missing_policy))
-    }
     centred_missing <- missing(centred)
 
     if (!is.null(alleleFreq) && !is.numeric(alleleFreq)) {
@@ -392,10 +382,7 @@ getH <- function(
 #'   cache is prepared for the two Masuda products in this call.
 #'
 #' @details For raw inputs, \code{\link{getGx}} chooses a block width within
-#'   \code{blockSize} and the available workspace. A prepared input
-#'   reuses centered blocks and global scaling without rescanning raw genotypes.
-#'   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
-#'   Rebuild prepared inputs when genotypes, IDs, markers or centering change.
+#'   \code{blockSize} and the available workspace.
 #' @return Numeric matrix of the same dimensions as \code{X}.
 #' @keywords internal
 #' @export

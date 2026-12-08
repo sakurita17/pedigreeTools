@@ -1,3 +1,9 @@
+version 0.3.0.9000 (2026-12-08)
+Development version numbered above CRAN 0.3, so that update.packages() does not
+replace it with a release that lacks the genomic, H and metafounder functions.
+Removed prepareGx(), which kept all centred genotypes in memory. getGx() centres
+genotypes block by block. Results are unchanged.
+
 version 0.2.0.9006 (2026-12-08)
 Fixed getGammaL() with nmf = 1. The quadratic coefficient (e2) of the cubic equation
 now follows from the likelihood derivative in the appendix of Legarra et al. (2024,

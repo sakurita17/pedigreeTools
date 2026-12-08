@@ -9,13 +9,6 @@ getGx_reference <- function(
     blockSize = 1000L,
     na.rm = TRUE) {
 
-    if (inherits(M, "prepared_genotypes")) {
-        rule <- if (missing(centred)) {
-            if (is.null(alleleFreq)) M$centred else "alleleFreq"
-        } else match.arg(centred)
-        missing_policy <- if (missing(na.rm)) M$na.rm else na.rm
-        return(apply_prepared_gx(M, X, rule, alleleFreq, epsilon, missing_policy))
-    }
     centred_missing <- missing(centred)
 
     if (!is.null(alleleFreq) && !is.numeric(alleleFreq)) {

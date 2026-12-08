@@ -55,9 +55,6 @@ Used internally by \code{\link{getGammaL}}.
 }
 \details{
 For raw inputs, \code{\link{getGx}} chooses a block width within
-  \code{blockSize} and the available workspace. A prepared input
-  reuses centered blocks and global scaling without rescanning raw genotypes.
-  Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
-  Rebuild prepared inputs when genotypes, IDs, markers or centering change.
+  \code{blockSize} and the available workspace.
 }
 \keyword{internal}
