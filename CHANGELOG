@@ -1,3 +1,10 @@
+version 0.2.0.9006 (2026-12-08)
+Fixed getGammaL() with nmf = 1. The quadratic coefficient (e2) of the cubic equation
+now follows from the likelihood derivative in the appendix of Legarra et al. (2024,
+doi:10.1186/s12711-024-00892-9); e2 as printed in the paper appears to be a misprint.
+Estimates of gamma can now range from 0 to 2, as stated in the paper, instead of 0 to 1.
+Estimates with nmf = 1 change; estimates with two or more metafounders do not.
+
 version 0.2.0.9005 (2026-12-08)
 Fixed getD() with gamma: unknown parents that are not metafounders now use F = -1,
 as in inbreeding(). Pedigrees with all parents or metafounders assigned are unchanged.

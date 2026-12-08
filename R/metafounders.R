@@ -196,8 +196,24 @@ garciaBaccinoNaive <- function(M, metMatch) {
     )
 }
 
-# Find the exact ML roots of the single-metafounder cubic equation (Legarra).
-realRoots <- function(Li, genotyped, Z, nsnp, lower = 0, upper = 1) {
+# Find the exact ML roots of the single-metafounder cubic equation in
+# Legarra et al. (2024), Genet Sel Evol 56:35, doi:10.1186/s12711-024-00892-9.
+#
+# NOTE: e2 below differs from the published equation. The paper prints
+#   e2 = n((-3/2 + a) + a - b(-1/2 + a) + c)(-1/2 + a)
+# in "Maximum likelihood for a single metafounder" and again in the appendix
+# "Exact ML for one metafounder". Expanding the derivative of logL(gamma) given
+# in that same appendix ("0 = ...") shows that n multiplies only (-3/2 + a):
+#   e2 = (n(-3/2 + a) + a - b(-1/2 + a) + c)(-1/2 + a)
+# e3, e1 and e0 agree with the paper. A test compares the root with a direct
+# numerical maximisation of the likelihood.
+#
+# Gamma ranges from 0 to 2: the "Background" section of the paper states that
+# "diagonal elements must be within the range from 0 to 2". The upper limit
+# stays just below 2 because logL contains log(1 - gamma / 2).
+GAMMA_UPPER <- 2 - 1e-6
+
+realRoots <- function(Li, genotyped, Z, nsnp, lower = 0, upper = GAMMA_UPPER) {
     ngeno <- length(genotyped)
     ones_vec <- matrix(1, nrow = ngeno, ncol = 1)
     A22inv_1 <- implicitMasuda(ones_vec, Li, genotyped)
@@ -238,7 +254,8 @@ realRoots <- function(Li, genotyped, Z, nsnp, lower = 0, upper = 1) {
     c <- (2 / nsnp) * t_sum_sq
 
     e3 <- -ngeno * (-1/2 + a)^2 / 2
-    e2 <- ngeno * (((-3/2 + a) + a - b * (-1/2 + a) + c) * (-1/2 + a))
+    # Corrected: see the note above.
+    e2 <- (ngeno * (-3/2 + a) + a - b * (-1/2 + a) + c) * (-1/2 + a)
     e1 <- (ngeno - 1) * (-3/2 + 2 * a) - (-1 + 2 * a) * (-3/2 + a + b)
     e0 <- ngeno - 2 * a - b + 2 * c
 
@@ -278,7 +295,7 @@ realRoots <- function(Li, genotyped, Z, nsnp, lower = 0, upper = 1) {
 # Legarra ---------------------------------------------------------------------
 
 getGammaSingleLegarra <- function(Li, Z, genotyped,
-                                  interval = c(0, 1)) {
+                                  interval = c(0, GAMMA_UPPER)) {
     nsnp <- if (is_block_genotype_matrix(Z) || inherits(Z, "legarra_Z_centered")) Z$nsnp else ncol(Z)
     exactMl <- realRoots(
         Li = Li,
@@ -442,7 +459,10 @@ getGammaMultipleLegarra <- function(ped,
 #' one explicit metafounder as the first label and genotyped animals start after
 #' it, that first label is kept as the output metafounder name while the
 #' equivalent base pedigree is used for the cubic equation. If the root is
-#' outside the parametric space, the estimate is set to the best boundary.
+#' outside the parametric space (0 to 2), the estimate is set to the best boundary.
+#' The quadratic coefficient of the cubic equation corrects an apparent misprint
+#' in Legarra et al. (2024): the number of genotyped individuals multiplies only
+#' its first term, as follows from the derivative given in their appendix.
 #'
 #' Missing genotypes in \code{M} are currently handled as zero contribution
 #' after centering: \code{Z = M - 1} and then \code{NA} values in \code{Z} are
@@ -452,6 +472,11 @@ getGammaMultipleLegarra <- function(ped,
 #' @return A list with \code{gamma}, \code{logLik}, and \code{metafounders}.
 #'   For multiple metafounders it also includes \code{iterations} and
 #'   \code{diff}.
+#' @references Legarra A, Bermann M, Mei Q, Christensen OF (2024). Estimating
+#'   genomic relationships of metafounders across and within breeds using
+#'   maximum likelihood, pseudo-expectation-maximization maximum likelihood and
+#'   increase of relationships. Genetics Selection Evolution 56:35.
+#'   \doi{10.1186/s12711-024-00892-9}
 #' @export
 getGammaL <- function(ped, M = NULL, nmf = NULL,
                       likelihood = c("byMarker", "byIndividual"),
@@ -525,7 +550,7 @@ getGammaL <- function(ped, M = NULL, nmf = NULL,
                 Z_legarra
             },
             genotyped = as.character(genotyped),
-            interval = c(0, 1)
+            interval = c(0, GAMMA_UPPER)
         )
         gamma <- matrix(exactMl$gamma, nrow = 1L, dimnames = list(mf, mf))
 

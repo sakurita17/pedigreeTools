@@ -7,17 +7,49 @@ M <- matrix(c(0, 1, 2,
               1, 2, 1), nrow = 4, byrow = TRUE,
             dimnames = list(as.character(4:7), c("SNP1", "SNP2", "SNP3")))
 
-test_that("a single metafounder has a finite gamma between zero and one", {
+test_that("a single metafounder has a finite gamma between zero and two", {
   fit <- getGammaL(ped_single, M, nmf = 1)
 
   expect_equal(dim(fit$gamma), c(1L, 1L))
   expect_identical(dimnames(fit$gamma), list("1", "1"))
   expect_true(is.finite(fit$gamma[1, 1]))
   expect_gte(fit$gamma[1, 1], 0)
-  expect_lte(fit$gamma[1, 1], 1)
+  expect_lt(fit$gamma[1, 1], 2)
   expect_true(is.finite(fit$logLik))
   # This example reaches the lower boundary of the allowed range.
   expect_equal(as.numeric(fit$gamma), 0)
+})
+
+test_that("single-metafounder gamma maximises the likelihood", {
+  # Dense reference: A22(gamma) = A22 (1 - gamma / 2) + gamma 11'.
+  ped <- pedigree(c(0, 0, 0, 0, 1, 1, 3, 3, 5, 6, 7, 5),
+                  c(0, 0, 0, 0, 2, 2, 4, 4, 7, 8, 8, 8), 1:12)
+  ids <- as.character(5:12)
+  A22 <- as.matrix(getA(ped))[ids, ids]
+  simulate_genotypes <- function(gamma, nsnp = 2000L) {
+    V <- (A22 * (1 - gamma / 2) + gamma) / 2
+    Z <- crossprod(chol(V), matrix(rnorm(length(ids) * nsnp), length(ids)))
+    M <- pmin(pmax(round(Z + 1), 0), 2)
+    rownames(M) <- ids
+    M
+  }
+  logLik <- function(gamma, M) {
+    V <- A22 * (1 - gamma / 2) + gamma
+    G <- 2 * tcrossprod(M - 1) / ncol(M)
+    -ncol(M) / 2 * (as.numeric(determinant(V)$modulus) + sum(solve(V) * G))
+  }
+
+  set.seed(1)
+  estimates <- vapply(c(0.4, 1.6), function(gamma) {
+    M <- simulate_genotypes(gamma)
+    fit <- getGammaL(ped, M, nmf = 1)
+    best <- optimize(logLik, c(0, 2 - 1e-6), M = M, maximum = TRUE, tol = 1e-8)
+    expect_equal(as.numeric(fit$gamma), best$maximum, tolerance = 1e-5)
+    as.numeric(fit$gamma)
+  }, numeric(1))
+  # Cover one estimate on each side of the old upper limit of one.
+  expect_lt(estimates[1], 1)
+  expect_gt(estimates[2], 1)
 })
 
 test_that("two metafounders give a valid relationship matrix after five updates", {

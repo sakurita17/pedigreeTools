@@ -47,10 +47,20 @@ with \code{getLInv()} without supplying \code{gamma}. If \code{ped} includes
 one explicit metafounder as the first label and genotyped animals start after
 it, that first label is kept as the output metafounder name while the
 equivalent base pedigree is used for the cubic equation. If the root is
-outside the parametric space, the estimate is set to the best boundary.
+outside the parametric space (0 to 2), the estimate is set to the best boundary.
+The quadratic coefficient of the cubic equation corrects an apparent misprint
+in Legarra et al. (2024): the number of genotyped individuals multiplies only
+its first term, as follows from the derivative given in their appendix.
 
 Missing genotypes in \code{M} are currently handled as zero contribution
 after centering: \code{Z = M - 1} and then \code{NA} values in \code{Z} are
 set to \code{0}. This is equivalent to assuming the missing genotype is
 heterozygous in the original \code{0/1/2} coding, i.e. \code{1 - 1 = 0}.
+}
+\references{
+Legarra A, Bermann M, Mei Q, Christensen OF (2024). Estimating
+  genomic relationships of metafounders across and within breeds using
+  maximum likelihood, pseudo-expectation-maximization maximum likelihood and
+  increase of relationships. Genetics Selection Evolution 56:35.
+  \doi{10.1186/s12711-024-00892-9}
 }
