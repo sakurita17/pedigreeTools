@@ -63,4 +63,7 @@ test_that("a fixed getHx context performs exactly one sparse factorization", {
     expect_true(all(is.finite(actual)))
   }
   expect_equal(calls, 1L)
+  M[1L, 1L] <- NA_real_
+  expect_error(getHx(z$Li, M, X, z$genotyped, cache$non_genotyped, masuda = cache),
+               "missing genotypes")
 })

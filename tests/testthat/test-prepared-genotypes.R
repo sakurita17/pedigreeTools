@@ -20,13 +20,12 @@ test_that("prepared products match independent dense references for every center
     set.seed(123)
     M <- matrix(sample(0:2,11*19,TRUE),11,19,
                 dimnames=list(paste0("id",sample(1:11)),NULL))
-    for (has_na in c(FALSE,TRUE)) for(rule in c("0.5","observed","alleleFreq")) {
+    for(rule in c("0.5","observed","alleleFreq")) {
         mat <- M
-        if(has_na) mat[cbind(1:5,1:5)] <- NA_integer_
         supplied <- seq(.1,.9,length.out=ncol(mat))
-        p <- switch(rule,"0.5"=rep(.5,ncol(mat)),"observed"=colMeans(mat,na.rm=TRUE)/2,
+        p <- switch(rule,"0.5"=rep(.5,ncol(mat)),"observed"=colMeans(mat)/2,
                     "alleleFreq"=supplied)
-        Z <- sweep(mat,2,2*p,"-");Z[is.na(Z)] <- 0
+        Z <- sweep(mat,2,2*p,"-")
         G <- tcrossprod(Z)/(2*sum(p*(1-p)))+diag(.01,nrow(mat))
         for(block in c(1L,7L,100L)) {
             prepared <- prepareGx(mat,centred=rule,
@@ -55,16 +54,32 @@ test_that("prepared snapshots cannot silently change data or settings", {
     expect_error(prepared$blocks <- list(),"locked")
     expect_error(getGx(prepared,X,centred="alleleFreq",alleleFreq=c(.1,.2)),"differ")
     expect_error(getGx(prepared,X,centred="observed"),"observed")
-    expect_error(getGx(prepared,X,na.rm=FALSE),"na.rm")
+    expect_equal(getGx(prepared,X,na.rm=FALSE),reference)
     expect_error(getGx(prepared,X[3:1,,drop=FALSE]),"IDs")
     expect_error(prepareGx(prepared),"already")
     expect_error(prepareGx(matrix(3,2,2)),"coded")
-    expect_error(prepareGx(matrix(NA_real_,2,2),na.rm=FALSE),"Missing")
-    expect_error(prepareGx(matrix(NA_real_,2,2),centred="observed"),"finite")
+    expect_error(prepareGx(matrix(NA_real_,2,2),na.rm=FALSE),"missing genotypes")
+    expect_error(prepareGx(matrix(NA_real_,2,2),centred="observed"),"missing genotypes")
     expect_error(prepareGx(matrix(0,2,2),centred="observed"),"positive")
     tmp <- tempfile(fileext=".rds");on.exit(unlink(tmp))
     saveRDS(prepared,tmp)
     restored <- readRDS(tmp)
     expect_equal(getGx(restored,X),reference)
     expect_error(restored$blocks <- list(),"locked")
+})
+
+test_that("prepared snapshots require evidence their genotypes were complete", {
+    M <- matrix(c(0, 1, 2, 2, 0, 1), 3)
+    X <- matrix(1:3, 3)
+    expect_error(prepareGx(replace(M, 1, NA_real_)), "missing genotypes")
+    for (na.rm in c(TRUE, FALSE)) {
+        old <- as.list.environment(prepareGx(M, na.rm = na.rm))
+        old$complete_genotypes <- NULL
+        old <- structure(list2env(old, parent = emptyenv()), class = "prepared_genotypes")
+        if (na.rm) {
+            expect_error(getGx(old, X), "Rebuild it from cleaned data")
+        } else {
+            expect_equal(getGx(old, X), getGx(M, X))
+        }
+    }
 })

@@ -1,18 +1,20 @@
 #' Prepare reusable centered genotype blocks
 #'
-#' @param M Ordinary, sparse, or file-backed genotype matrix, coded 0/1/2/NA.
+#' @param M Ordinary, sparse, or file-backed genotype matrix coded 0/1/2 with
+#'   no missing genotypes.
 #' @param centred Fixed 0.5, observed, or externally supplied allele frequencies.
 #' @param alleleFreq Numeric marker frequencies for centred = "alleleFreq".
 #' @param blockSize Positive integer number of markers per preparation block.
-#' @param na.rm If FALSE, reject missing genotypes; otherwise impute centered NA as zero.
+#' @param na.rm Retained for compatibility. Missing genotypes trigger an error
+#'   for either setting. Clean genotype data before PCA.
 #' @return A fixed prepared_genotypes snapshot accepted as M by getGx, getHx,
 #'   rhpca and hutchH. The object contains all centered blocks in RAM, allele
 #'   frequencies, a global denominator, dimensions and IDs; no raw source is retained.
 #' @details Preparation validates and centers once. Rebuild when genotypes,
 #'   marker order, row IDs or centering change. Each product still scans all
 #'   prepared blocks; blocking bounds temporaries, not total persistent cache RAM.
-#'   Missing data retain the existing global-denominator convention. No dense G
-#'   is formed. Ridge epsilon is applied per product and is not cached.
+#'   Rebuild older snapshots prepared with \code{na.rm = TRUE} from cleaned genotypes.
+#'   Ridge epsilon is applied per product and is not cached.
 #'   Internal bindings are locked against accidental modification. Serialization
 #'   preserves the prepared snapshot. An observed-frequency snapshot requires
 #'   the same observed rule (or its exact supplied frequencies) in downstream calls.
@@ -44,8 +46,8 @@ prepareGx <- function(M, centred = c("0.5", "observed", "alleleFreq"),
         if (centred == "observed") {
             blockOperation(M, function(block, cols) {
                 if (!is.numeric(block)) stop("M must be numeric.", call. = FALSE)
-                if (!na.rm && anyNA(block)) stop("Missing genotypes with na.rm = FALSE.", call. = FALSE)
-                p[cols] <<- colMeans(block, na.rm = na.rm) / 2
+                require_complete_genotypes(block)
+                p[cols] <<- colMeans(block) / 2
             }, block_size = blockSize)
         }
     }
@@ -57,8 +59,7 @@ prepareGx <- function(M, centred = c("0.5", "observed", "alleleFreq"),
     blocks <- list()
     blockOperation(M, function(block, cols) {
         if (!is.numeric(block)) stop("M must be numeric.", call. = FALSE)
-        if (!na.rm && anyNA(block)) stop("Missing genotypes with na.rm = FALSE.", call. = FALSE)
-        blocks[[length(blocks) + 1L]] <<- center_genotype_block(block, p[cols])
+        blocks[[length(blocks) + 1L]] <<- center_genotype_block(block, p[cols], na.rm = FALSE)
     }, block_size = blockSize)
     cache <- new.env(parent = emptyenv())
     cache$blocks <- blocks
@@ -66,6 +67,7 @@ prepareGx <- function(M, centred = c("0.5", "observed", "alleleFreq"),
     cache$denominator <- denominator
     cache$centred <- centred
     cache$na.rm <- na.rm
+    cache$complete_genotypes <- TRUE
     cache$shape <- shape
     cache$blockSize <- blockSize
     cache$cache_bytes <- sum(vapply(blocks, function(b) as.numeric(object.size(b)), numeric(1)))
@@ -85,7 +87,9 @@ dimnames.prepared_genotypes <- function(x) list(x$shape$rownames, NULL)
 apply_prepared_gx <- function(M, X, centred, alleleFreq, epsilon, na.rm) {
     validate_epsilon(epsilon)
     validate_na_rm(na.rm)
-    if (!identical(na.rm, M$na.rm)) stop("na.rm differs from the prepared snapshot.", call. = FALSE)
+    if (!isTRUE(M$complete_genotypes) && !identical(M$na.rm, FALSE))
+        stop("This prepared snapshot may contain imputed genotypes. Rebuild it from cleaned data with prepareGx().",
+             call. = FALSE)
     p <- switch(centred, "0.5" = rep(0.5, ncol(M)),
         "observed" = {
             if (M$centred != "observed") stop("Prepare with observed frequencies first.", call. = FALSE)

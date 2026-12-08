@@ -36,9 +36,10 @@ when \code{centred = "alleleFreq"}.}
 
 \item{epsilon}{Ridge passed to \code{\link{getGx}}.}
 
-\item{blockSize}{Number of marker columns processed per block.}
+\item{blockSize}{Passed to \code{\link{getGx}} as the maximum block width.}
 
-\item{na.rm}{Passed to \code{\link{getGx}}.}
+\item{na.rm}{Retained for compatibility. Missing genotypes trigger an error
+for either setting.}
 
 \item{masuda}{Optional cache from \code{\link{prepareMasuda}} for the same
 Li and genotyped IDs. Reuse across calls with fixed inputs. If NULL, one
@@ -53,7 +54,8 @@ Woodbury identity via \code{\link{getGx}} and \code{implicitMasuda}.
 Used internally by \code{\link{getGammaL}}.
 }
 \details{
-Ordinary matrices also honor \code{blockSize}. A prepared input
+For raw inputs, \code{\link{getGx}} chooses a block width within
+  \code{blockSize} and the available workspace. A prepared input
   reuses centered blocks and global scaling without rescanning raw genotypes.
   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
   Rebuild prepared inputs when genotypes, IDs, markers or centering change.

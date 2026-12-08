@@ -164,8 +164,8 @@ getG <- function(
 #' Used internally by \code{\link{getHx}}.
 #'
 #' @param M Genotype matrix or \code{block_genotype_matrix} object with
-#'   individuals in rows and markers in columns, coded as 0, 1, or 2, or a
-#'   fixed snapshot created by \code{\link{prepareGx}}.
+#'   individuals in rows and markers in columns, coded as 0, 1, or 2 without
+#'   missing genotypes. Also accepts a fixed snapshot from \code{\link{prepareGx}}.
 #' @param X Numeric matrix with the same number of rows as \code{M}.
 #' @param centred Centering rule: \code{"0.5"} (metafounder base),
 #'   \code{"observed"} (sample allele frequencies), or \code{"alleleFreq"}
@@ -173,10 +173,14 @@ getG <- function(
 #' @param alleleFreq Optional numeric vector with one allele frequency per
 #'   marker. Required when \code{centred = "alleleFreq"}.
 #' @param epsilon Ridge added to the diagonal before returning.
-#' @param blockSize Number of marker columns processed per block.
-#' @param na.rm If \code{FALSE}, missing genotypes trigger an error.
+#' @param blockSize Maximum number of marker columns per block.
+#' @param na.rm Retained for compatibility. Missing genotypes trigger an error
+#'   for either setting. Clean genotype data before PCA.
 #'
-#' @details Ordinary matrices also honor \code{blockSize}. A prepared input
+#' @details For raw inputs, the block width is limited by \code{blockSize},
+#'   the number of rows and right-hand sides, and available memory. Observed
+#'   allele frequencies are computed during the product scan.
+#'   Matrix products use the BLAS configured for R. A prepared input
 #'   reuses centered blocks and global scaling without rescanning raw genotypes.
 #'   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
 #'   Rebuild prepared inputs when genotypes, IDs, markers or centering change.
@@ -230,78 +234,66 @@ getGx <- function(
         stop("nrow(M) must match nrow(X).", call. = FALSE)
     }
 
-    p <- if (identical(centred, "0.5")) {
-        # Legarra/metafounders use a fixed conceptual base p = 0.5:
-        # Z = M - 1 and G = 2ZZ'/k. This preserves historical divergence and
-        # is the only centering used by Gamma estimation.
-        rep(0.5, nsnp)
-    } else if (identical(centred, "alleleFreq")) {
-        if (length(alleleFreq) != nsnp) {
+    if (!ngeno || !nsnp || !ncol(X) || !(is.double(X) || is.integer(X)) || is.object(X)) {
+        return(getGx_reference(M, X, centred, alleleFreq, epsilon, blockSize, na.rm = FALSE))
+    }
+
+    observed <- identical(centred, "observed")
+    # The block routine fills this vector for observed centering. The global
+    # denominator is then computed once, after the product scan.
+    p <- if (observed) numeric(nsnp) else if (is.null(alleleFreq))
+        rep(0.5, nsnp) else as.double(alleleFreq)
+    if (!is.null(alleleFreq)) {
+        if (length(p) != nsnp)
             stop("alleleFreq must have length equal to the number of markers.", call. = FALSE)
-        }
-        alleleFreq
-    } else {
-        # Exploratory genomic PCA can instead recenter on the observed sample:
-        # Z = M - 2p and G = ZZ' / (2 * sum(p * (1 - p))).
-        p_observed <- numeric(nsnp)
-        add_frequency <- function(M_block, cols) {
-            if (!is.numeric(M_block)) {
-                stop("M must be numeric and coded as 0, 1, or 2, with optional NA values.", call. = FALSE)
-            }
-            if (!na.rm && anyNA(M_block)) {
-                stop("M must not contain NA values when na.rm = FALSE.", call. = FALSE)
-            }
-            values <- M_block[!is.na(M_block)]
-            if (length(values) > 0L && any(!(values %in% c(0, 1, 2)))) {
-                stop("M must be coded as 0, 1, or 2, with optional NA values.", call. = FALSE)
-            }
-            p_observed[cols] <<- colMeans(M_block, na.rm = na.rm) / 2
-        }
-        blockOperation(M, add_frequency, block_size = blockSize)
-        p_observed
+        if (anyNA(p) || any(!is.finite(p)))
+            stop("Allele frequencies contain NA or non-finite values.", call. = FALSE)
+        if (any(p < 0 | p > 1))
+            stop("Allele frequencies must be between 0 and 1.", call. = FALSE)
     }
-
-    if (anyNA(p) || any(!is.finite(p))) {
-        stop("Allele frequencies contain NA or non-finite values.", call. = FALSE)
-    }
-    if (any(p < 0 | p > 1)) {
-        stop("Allele frequencies must be between 0 and 1.", call. = FALSE)
-    }
-    # TODO: VanRaden (2008) / Aguilar et al. (2011) scale each animal by its
-    # own k_i = 2 * sum_{j not missing for i} p_j(1-p_j), since the set of
-    # non-missing loci differs per individual. Here we zero-impute centered
-    # values (center_genotype_block) and divide by a single global
-    # denominator computed as if no genotype were missing, which can bias
-    # Gx for individuals with many NAs. Not yet decided how to handle this
-    # (per-individual k vector vs. current global denominator).
-    denominator <- if (identical(centred, "0.5")) {
-        nsnp / 2
-    } else {
+    denominator <- if (observed) NULL else if (is.null(alleleFreq)) nsnp / 2 else
         2 * sum(p * (1 - p))
-    }
-    if (!is.finite(denominator) || denominator <= 0) {
+    if (!observed && (!is.finite(denominator) || denominator <= 0))
         stop("getGx requires a positive scaling denominator.", call. = FALSE)
+
+    source <- if (is_block_genotype_matrix(M)) M$source else M
+    if (nrow(source) != ngeno || ncol(source) != nsnp)
+        return(getGx_reference(M, X, centred, alleleFreq, epsilon, blockSize, na.rm = FALSE))
+    if (!is.numeric(blockSize) || length(blockSize) != 1L ||
+        !is.finite(blockSize) || blockSize < 1 || blockSize != floor(blockSize))
+        stop("block_size must be a positive finite integer.", call. = FALSE)
+
+    direct_source <- gx_bed_pointer(source)
+    if (is.null(direct_source) && is.matrix(source) && !is.object(source) &&
+        (is.double(source) || is.integer(source)))
+        direct_source <- source
+    if (is.integer(X)) storage.mode(X) <- "double"
+    width <- gx_block_size(ngeno, ncol(X), nsnp, blockSize, is.null(direct_source))
+    tile <- matrix(0, ngeno, width)
+    out <- matrix(0, ngeno, ncol(X), dimnames = list(geno_ids, colnames(X)))
+    add_block <- function(block, source_first, first, count) {
+        if (ncol(tile) != count)
+            tile <<- matrix(0, ngeno, count)
+        .Call(gx_center_block, block, source_first, first, p, observed, tile)
+        out <<- out + tile %*% crossprod(tile, X)
+    }
+    if (is.null(direct_source)) {
+        blockOperation(source, function(block, cols) {
+            if (!is.numeric(block))
+                stop("M must be numeric and coded as 0, 1, or 2, with optional NA values.", call. = FALSE)
+            add_block(block, 1L, cols[1L], length(cols))
+        }, block_size = width)
+    } else {
+        for (first in seq.int(1L, nsnp, by = width)) {
+            count <- min(width, nsnp - first + 1L)
+            add_block(direct_source, first, first, count)
+        }
     }
 
-    out <- matrix(
-        0,
-        nrow = ngeno,
-        ncol = ncol(X),
-        dimnames = list(geno_ids, colnames(X))
-    )
-
-    add_block <- function(M_block, cols) {
-        if (!is.numeric(M_block)) {
-            stop("M must be numeric and coded as 0, 1, or 2, with optional NA values.", call. = FALSE)
-        }
-        if (!na.rm && anyNA(M_block)) {
-            stop("M must not contain NA values when na.rm = FALSE.", call. = FALSE)
-        }
-        Z_block <- center_genotype_block(M_block, p[cols])
-        out <<- out + Z_block %*% crossprod(Z_block, X)
-    }
-    blockOperation(M, add_block, block_size = blockSize)
-
+    if (observed)
+        denominator <- 2 * sum(p * (1 - p))
+    if (!is.finite(denominator) || denominator <= 0)
+        stop("getGx requires a positive scaling denominator.", call. = FALSE)
     out / denominator + epsilon * X
 }
 
@@ -389,16 +381,18 @@ getH <- function(
 #' @param genotyped Character vector of genotyped individual IDs.
 #' @param non_genotyped Character vector of non-genotyped individual IDs.
 #' @param epsilon Ridge passed to \code{\link{getGx}}.
-#' @param blockSize Number of marker columns processed per block.
+#' @param blockSize Passed to \code{\link{getGx}} as the maximum block width.
 #' @param centred Centering rule passed to \code{\link{getGx}}.
 #' @param alleleFreq Optional numeric vector passed to \code{\link{getGx}}
 #'   when \code{centred = "alleleFreq"}.
-#' @param na.rm Passed to \code{\link{getGx}}.
+#' @param na.rm Retained for compatibility. Missing genotypes trigger an error
+#'   for either setting.
 #' @param masuda Optional cache from \code{\link{prepareMasuda}} for the same
 #'   Li and genotyped IDs. Reuse across calls with fixed inputs. If NULL, one
 #'   cache is prepared for the two Masuda products in this call.
 #'
-#' @details Ordinary matrices also honor \code{blockSize}. A prepared input
+#' @details For raw inputs, \code{\link{getGx}} chooses a block width within
+#'   \code{blockSize} and the available workspace. A prepared input
 #'   reuses centered blocks and global scaling without rescanning raw genotypes.
 #'   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
 #'   Rebuild prepared inputs when genotypes, IDs, markers or centering change.

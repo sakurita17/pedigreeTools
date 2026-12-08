@@ -16,8 +16,8 @@ getGx(
 }
 \arguments{
 \item{M}{Genotype matrix or \code{block_genotype_matrix} object with
-individuals in rows and markers in columns, coded as 0, 1, or 2, or a
-fixed snapshot created by \code{\link{prepareGx}}.}
+individuals in rows and markers in columns, coded as 0, 1, or 2 without
+missing genotypes. Also accepts a fixed snapshot from \code{\link{prepareGx}}.}
 
 \item{X}{Numeric matrix with the same number of rows as \code{M}.}
 
@@ -30,9 +30,10 @@ marker. Required when \code{centred = "alleleFreq"}.}
 
 \item{epsilon}{Ridge added to the diagonal before returning.}
 
-\item{blockSize}{Number of marker columns processed per block.}
+\item{blockSize}{Maximum number of marker columns per block.}
 
-\item{na.rm}{If \code{FALSE}, missing genotypes trigger an error.}
+\item{na.rm}{Retained for compatibility. Missing genotypes trigger an error
+for either setting. Clean genotype data before PCA.}
 }
 \value{
 Numeric matrix of the same dimensions as \code{X}.
@@ -43,7 +44,10 @@ by accumulating \eqn{Z_{\text{block}} Z_{\text{block}}' X} over marker blocks.
 Used internally by \code{\link{getHx}}.
 }
 \details{
-Ordinary matrices also honor \code{blockSize}. A prepared input
+For raw inputs, the block width is limited by \code{blockSize},
+  the number of rows and right-hand sides, and available memory. Observed
+  allele frequencies are computed during the product scan.
+  Matrix products use the BLAS configured for R. A prepared input
   reuses centered blocks and global scaling without rescanning raw genotypes.
   Its blocks stay in RAM; \code{blockSize} does not repartition that snapshot.
   Rebuild prepared inputs when genotypes, IDs, markers or centering change.

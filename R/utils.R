@@ -37,13 +37,22 @@ validate_na_rm <- function(na.rm) {
 # With the default p = 0.5 this reduces to M - 1, i.e. {0->-1, 1->0, 2->+1}.
 # Missing genotypes are imputed as 0 (neutral / mean contribution) after centering.
 # Used by getGx (genomic.R) and the gamma estimators (metafounders.R).
-center_genotype_block <- function(block, p = 0.5, arg = "M") {
-    values <- block[!is.na(block)]
+center_genotype_block <- function(block, p = 0.5, arg = "M", na.rm = TRUE) {
+    values <- if (na.rm) block[!is.na(block)] else {
+        require_complete_genotypes(block)
+        block
+    }
     if (any(!(values %in% c(0, 1, 2))))
         stop(arg, " must be coded as 0, 1, or 2, with optional NA values.", call. = FALSE)
     z <- sweep(block, 2L, 2 * p, FUN = "-")
-    z[is.na(z)] <- 0
+    if (na.rm) z[is.na(z)] <- 0
     z
+}
+
+require_complete_genotypes <- function(block) {
+    if (anyNA(block))
+        stop("M must not contain missing genotypes (NA or NaN). Clean the genotype data before PCA.",
+             call. = FALSE)
 }
 
 # Block matrix class -----------------------------------------------------------

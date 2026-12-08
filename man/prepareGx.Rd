@@ -13,7 +13,8 @@ prepareGx(
 )
 }
 \arguments{
-\item{M}{Ordinary, sparse, or file-backed genotype matrix, coded 0/1/2/NA.}
+\item{M}{Ordinary, sparse, or file-backed genotype matrix coded 0/1/2 with
+no missing genotypes.}
 
 \item{centred}{Fixed 0.5, observed, or externally supplied allele frequencies.}
 
@@ -21,7 +22,8 @@ prepareGx(
 
 \item{blockSize}{Positive integer number of markers per preparation block.}
 
-\item{na.rm}{If FALSE, reject missing genotypes; otherwise impute centered NA as zero.}
+\item{na.rm}{Retained for compatibility. Missing genotypes trigger an error
+for either setting. Clean genotype data before PCA.}
 }
 \value{
 A fixed prepared_genotypes snapshot accepted as M by getGx, getHx,
@@ -35,8 +37,8 @@ Prepare reusable centered genotype blocks
 Preparation validates and centers once. Rebuild when genotypes,
   marker order, row IDs or centering change. Each product still scans all
   prepared blocks; blocking bounds temporaries, not total persistent cache RAM.
-  Missing data retain the existing global-denominator convention. No dense G
-  is formed. Ridge epsilon is applied per product and is not cached.
+  Rebuild older snapshots prepared with \code{na.rm = TRUE} from cleaned genotypes.
+  Ridge epsilon is applied per product and is not cached.
   Internal bindings are locked against accidental modification. Serialization
   preserves the prepared snapshot. An observed-frequency snapshot requires
   the same observed rule (or its exact supplied frequencies) in downstream calls.
