@@ -180,7 +180,7 @@ inbreeding <- function(ped, gamma = NULL) {
     } else {
 
         ped_mat <- cbind(
-            label = as.integer(ped@label),
+            label = seq_along(ped@label),
             sire  = as.integer(ifelse(is.na(ped@sire), 0, ped@sire)),
             dam   = as.integer(ifelse(is.na(ped@dam), 0, ped@dam))
         )

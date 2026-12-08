@@ -2,7 +2,7 @@
 #' @import Matrix
 #' @importFrom Rcpp evalCpp
 #' @importFrom methods is as new
-#' @importFrom utils write.table
+#' @importFrom utils object.size write.table
 #' @importFrom MASS ginv
 #' @importFrom spam backsolve forwardsolve
 NULL

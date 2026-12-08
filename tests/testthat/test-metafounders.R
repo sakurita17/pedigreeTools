@@ -90,3 +90,11 @@ test_that("invalid genotypes and missing animal IDs are rejected", {
   rownames(M_unnamed) <- NULL
   expect_error(getGammaL(ped_single, M_unnamed, nmf = 1), "rownames")
 })
+
+test_that("metafounder labels can be text", {
+  build <- function(labels) new("pedigree", sire = c(NA, NA, 1L, 2L, 3L),
+                                dam = c(NA, NA, 1L, 2L, 4L), label = labels)
+  gamma <- matrix(c(0.5, 0.1, 0.1, 0.6), 2)
+  expect_silent(text <- inbreeding(build(c("MF_A", "MF_B", "x", "y", "z")), gamma))
+  expect_equal(text, inbreeding(build(as.character(1:5)), gamma))
+})

@@ -465,5 +465,3 @@ getHx <- function(
     HX[genotyped, ] <- as.matrix(Y2)
     HX
 }
-
-# TODO: Agregar de output?? vsf?

@@ -1,3 +1,7 @@
+version 0.3.0.9001 (2026-12-08)
+inbreeding() with gamma no longer gives a coercion warning for text labels.
+Results are unchanged.
+
 version 0.3.0.9000 (2026-12-08)
 Development version numbered above CRAN 0.3, so that update.packages() does not
 replace it with a release that lacks the genomic, H and metafounder functions.

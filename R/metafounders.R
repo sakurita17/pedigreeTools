@@ -623,5 +623,3 @@ getGammaGB <- function(M, metMatch) {
         metafounders = gb$metafounders
     )
 }
-
-# TODO: como estan entrando allele frequ y M como es la interaccion entre ellas
