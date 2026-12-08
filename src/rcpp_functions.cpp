@@ -31,10 +31,16 @@ NumericVector inbreedingMeta(NumericMatrix ped, NumericMatrix gamma) {
     //---------------------------
     // Processing non-metafounders
     //---------------------------
+
+    // Lrow stores the recursive contributions from i to its ancestors.
+    // NOTE (2026-12-08): Lrow is created once and reused. It used to be created
+    // inside the loop, so n vectors of length n were filled with zeros and the
+    // time grew with n^2. Reuse is safe because every element is set back to
+    // zero when its ancestor is processed. The calculation is unchanged.
+    NumericVector Lrow(n, 0.0);
+
     for (int i = nmf; i < n; ++i) {
 
-        // Lrow stores the recursive contributions from i to its ancestors
-        NumericVector Lrow(n, 0.0);
         std::set<int> active;
 
         // Lmf stores the total contributions that reach each metafounder

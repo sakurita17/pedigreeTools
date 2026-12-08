@@ -1,3 +1,14 @@
+version 0.3.0.9002 (2026-12-08)
+Faster inbreeding() with metafounders. The C++ code created a work vector with one
+element per individual for every individual, so time grew with the square of the
+pedigree size. The vector is now created once and reused. Results are identical.
+Times for simulated pedigrees of 10 generations with two metafounders, on a laptop:
+  individuals      before     after
+       10,000       0.2 s     0.1 s
+       80,000       5.0 s     1.5 s
+      160,000      16.1 s     3.3 s
+    1,000,000           -    23.8 s
+
 version 0.3.0.9001 (2026-12-08)
 inbreeding() with gamma no longer gives a coercion warning for text labels.
 Results are unchanged.
